@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Mobile viewport with safe-area support -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>Lizard Button</title>
+  <style>
+    :root {
+      /* Reserve space for device notches/home bars; max inset improves perf on Android edge-to-edge */
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+
+      /* Chrome Android provides max bottom inset for smoother bars */
+      --safe-bottom-max: env(safe-area-max-inset-bottom, 0px);
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      background-color: #121212;
+      color: #fff;
+      margin: 0;
+      /* Center content while honoring safe areas */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      position: relative;
+      min-height: 100vh;
+      box-sizing: border-box;
+      touch-action: manipulation; /* reduce 300ms tap delay on old browsers */
+    }
+
+    /* Big, accessible tap target */
+    .button {
+      background-color: #e50000;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: min(55vw, 240px);
+      height: min(55vw, 240px);
+      min-width: 120px;   /* keep usable on very small devices */
+      min-height: 120px;  /* far above WCAG min target size */
+      font-size: clamp(24px, 8vw, 48px);
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(229,0,0,0.8);
+      transition: transform 0.1s ease, box-shadow 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-tap-highlight-color: rgba(0,0,0,0);
+      outline: none;
+    }
+
+    .button:hover,
+    .button:focus-visible {
+      transform: scale(1.05);
+      box-shadow: 0 0 40px rgba(255,0,0,1);
+    }
+
+    .button:active {
+      transform: scale(0.96);
+    }
+
+    /* Ensure keyboard accessibility */
+    .button:focus-visible {
+      box-shadow: 0 0 0 4px #fff, 0 0 0 8px rgba(229,0,0,0.9);
+    }
+
+    /* Top-right counter (hidden until first click) */
+    .counter {
+      position: fixed; /* fixed ensures it stays top-right regardless of scroll */
+      top: calc(12px + var(--safe-top));
+      right: calc(16px + var(--safe-right));
+      font-size: clamp(18px, 4.5vw, 28px);
+      font-weight: 800;
+      display: none;
+      background: rgba(0,0,0,0.4);
+      padding: 6px 10px;
+      border-radius: 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Footer pinned above home-indicator with max inset trick for smoother behavior */
+    .footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(env(safe-area-inset-bottom, 0px) - var(--safe-bottom-max));
+      padding: 10px 16px calc(10px + var(--safe-bottom-max));
+      text-align: center;
+      font-size: 0.95em;
+      color: #aaa;
+      pointer-events: none;
+    }
+
+    /* Make sure counter doesn't overlap the button on extra-small screens */
+    @media (max-height: 520px) {
+      body {
+        justify-content: flex-start;
+      }
+      .button {
+        margin-top: 12vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Button starts blank; becomes 🦎 on first tap -->
+  <button class="button" id="lizardBtn" aria-label="Play lizard sound" title="Play lizard sound"></button>
+
+  <!-- Counter top-right, appears after first tap -->
+  <div class="counter" id="counterDiv" aria-live="polite" aria-atomic="true">🦎: <span id="count">0</span></div>
+
+  <!-- Audio: plays on user gesture; preload metadata only for lighter mobile load -->
+  <audio id="lizardAudio" src="lizard.mp3" preload="metadata"></audio>
+
+  <!-- Footer -->
+  <div class="footer">Created by Zachary Stanley</div>
+
+  <script>
+    const btn = document.getElementById('lizardBtn');
+    const audio = document.getElementById('lizardAudio');
+    const countDisplay = document.getElementById('count');
+    const counterDiv = document.getElementById('counterDiv');
+
+    let count = 0;
+    let firstClick = true;
+
+    // Improve mobile audio reliability: only play inside click handler
+    function handlePress() {
+      // First click: reveal emoji and counter
+      if (firstClick) {
+        btn.textContent = "🦎";
+        counterDiv.style.display = "block";
+        firstClick = false;
+      }
+
+      // Increment counter
+      count++;
+      countDisplay.textContent = count;
+
+      // Attempt to play; if blocked, it's almost always due to no user gesture
+      // but we're inside a click, which satisfies policies in modern browsers.
+      try {
+        audio.currentTime = 0;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {/* swallow to avoid console noise on rare blocks */});
+        }
+      } catch (e) {
+        /* no-op */
+      }
+    }
+
+    // Pointer-friendly and keyboard accessible
+    btn.addEventListener('click', handlePress);
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handlePress();
+      }
+    });
+  </script>
+</body>
+</html>
